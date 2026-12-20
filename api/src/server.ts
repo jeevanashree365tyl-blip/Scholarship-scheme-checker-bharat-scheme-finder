@@ -1,0 +1,20 @@
+import express from "express";
+import cors from "cors";
+import { authRouter } from "./routes/auth.js";
+import { opportunitiesRouter } from "./routes/opportunities.js";
+import { profilesRouter } from "./routes/profiles.js";
+import { adminRouter } from "./routes/admin.js";
+import { errorHandler } from "./utils/errors.js";
+import { HttpError } from "./utils/errors.js";
+
+export const app = express();
+app.disable("x-powered-by");
+app.use(cors({ origin: process.env.WEB_ORIGIN ?? "http://localhost:5173" }));
+app.use(express.json({ limit: "1mb" }));
+app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+app.use("/api/auth", authRouter);
+app.use("/api/opportunities", opportunitiesRouter);
+app.use("/api/profile", profilesRouter);
+app.use("/api/admin", adminRouter);
+app.use((_req, _res, next) => next(new HttpError(404, "API endpoint not found.")));
+app.use(errorHandler);

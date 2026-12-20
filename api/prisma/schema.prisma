@@ -1,0 +1,303 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+}
+
+enum OpportunityType {
+  SCHOLARSHIP
+  GOVERNMENT_SCHEME
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  fullName           String
+  email              String              @unique
+  mobile             String              @unique
+  passwordHash       String
+  roleId             String
+  emailVerifiedAt    DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  profile            UserProfile?
+  savedScholarships  SavedScholarship[]
+  savedSchemes       SavedScheme[]
+  eligibilityHistory EligibilityHistory[]
+  notifications      Notification[]
+  adminLogs          AdminLog[]           @relation("AdminActions")
+  verificationTokens VerificationToken[]
+  role               Role                @relation(fields: [roleId], references: [id])
+}
+
+model Role {
+  id    String @id @default(cuid())
+  name  String @unique
+  users User[]
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  purpose   String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+model UserProfile {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  dateOfBirth         DateTime?
+  gender              String?
+  stateId             String?
+  districtId          String?
+  categoryId          String?
+  disability          Boolean   @default(false)
+  annualIncome        Decimal?  @db.Decimal(14, 2)
+  familyOccupation    String?
+  employmentStatus    String?
+  educationLevel      String?
+  course              String?
+  institution         String?
+  academicPercentage Decimal?  @db.Decimal(5, 2)
+  studyYear           Int?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  state               State?    @relation(fields: [stateId], references: [id])
+  district            District? @relation(fields: [districtId], references: [id])
+  category            Category? @relation(fields: [categoryId], references: [id])
+}
+
+model State {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  code        String     @unique
+  isUnionTerritory Boolean @default(false)
+  districts   District[]
+  profiles    UserProfile[]
+}
+
+model District {
+  id       String        @id @default(cuid())
+  name     String
+  stateId  String
+  state    State         @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  profiles UserProfile[]
+
+  @@unique([name, stateId])
+}
+
+model Category {
+  id                 String                @id @default(cuid())
+  name               String                @unique
+  profiles           UserProfile[]
+  eligibilityRules   EligibilityRule[]
+  scholarships       ScholarshipCategory[]
+  schemes            SchemeCategory[]
+}
+
+model Scholarship {
+  id                  String              @id @default(cuid())
+  name                String
+  provider            String
+  description         String
+  benefit             String?
+  incomeLimit         Decimal?            @db.Decimal(14, 2)
+  minimumMarks        Decimal?            @db.Decimal(5, 2)
+  applicationStart    DateTime?
+  deadline            DateTime?
+  renewalDetails      String?
+  officialApplicationUrl String
+  notificationUrl     String?
+  officialSourceUrl   String
+  sourceDepartment    String
+  verificationStatus  VerificationStatus  @default(UNVERIFIED)
+  lastVerifiedAt      DateTime?
+  nextVerificationAt  DateTime?
+  isPublished         Boolean             @default(false)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  eligibilityRules    EligibilityRule[]
+  requiredDocuments   RequiredDocument[]
+  officialSources     OfficialSource[]
+  savedBy             SavedScholarship[]
+  categories          ScholarshipCategory[]
+
+  @@index([isPublished, verificationStatus])
+  @@index([deadline])
+  @@index([name])
+}
+
+model GovernmentScheme {
+  id                    String              @id @default(cuid())
+  name                  String
+  department            String
+  description           String
+  benefits              String?
+  applicationProcess    String?
+  applicationStart      DateTime?
+  deadline              DateTime?
+  ageMin                Int?
+  ageMax                Int?
+  incomeLimit           Decimal?            @db.Decimal(14, 2)
+  officialApplicationUrl String
+  notificationUrl       String?
+  officialSourceUrl     String
+  sourceDepartment      String
+  helpline              String?
+  verificationStatus    VerificationStatus  @default(UNVERIFIED)
+  lastVerifiedAt        DateTime?
+  nextVerificationAt    DateTime?
+  isPublished           Boolean             @default(false)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  eligibilityRules      EligibilityRule[]
+  requiredDocuments     RequiredDocument[]
+  officialSources       OfficialSource[]
+  savedBy               SavedScheme[]
+  categories            SchemeCategory[]
+
+  @@index([isPublished, verificationStatus])
+  @@index([name])
+  @@index([deadline])
+}
+
+model EligibilityRule {
+  id                  String            @id @default(cuid())
+  opportunityType     OpportunityType
+  scholarshipId       String?
+  governmentSchemeId  String?
+  categoryId          String?
+  states              String[]          @default([])
+  districts           String[]          @default([])
+  educationLevels     String[]          @default([])
+  courses             String[]          @default([])
+  gender              String?
+  occupation          String?
+  familyOccupation    String?
+  ageMin              Int?
+  ageMax              Int?
+  incomeMax           Decimal?          @db.Decimal(14, 2)
+  minimumMarks        Decimal?          @db.Decimal(5, 2)
+  requiresDisability  Boolean?
+  conditions          String
+  scholarship         Scholarship?      @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  governmentScheme    GovernmentScheme? @relation(fields: [governmentSchemeId], references: [id], onDelete: Cascade)
+  category            Category?         @relation(fields: [categoryId], references: [id])
+
+  @@index([opportunityType, categoryId])
+  @@index([scholarshipId])
+  @@index([governmentSchemeId])
+}
+
+model RequiredDocument {
+  id                 String            @id @default(cuid())
+  name               String
+  notes              String?
+  scholarshipId      String?
+  governmentSchemeId String?
+  scholarship        Scholarship?      @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  governmentScheme   GovernmentScheme? @relation(fields: [governmentSchemeId], references: [id], onDelete: Cascade)
+}
+
+model OfficialSource {
+  id                 String            @id @default(cuid())
+  url                String
+  label              String
+  verifiedAt         DateTime?
+  scholarshipId      String?
+  governmentSchemeId String?
+  scholarship        Scholarship?      @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  governmentScheme   GovernmentScheme? @relation(fields: [governmentSchemeId], references: [id], onDelete: Cascade)
+}
+
+model ScholarshipCategory {
+  scholarshipId String
+  categoryId    String
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  category      Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([scholarshipId, categoryId])
+}
+
+model SchemeCategory {
+  governmentSchemeId String
+  categoryId         String
+  governmentScheme   GovernmentScheme @relation(fields: [governmentSchemeId], references: [id], onDelete: Cascade)
+  category           Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([governmentSchemeId, categoryId])
+}
+
+model SavedScholarship {
+  id             String      @id @default(cuid())
+  userId         String
+  scholarshipId  String
+  createdAt      DateTime    @default(now())
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scholarship    Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, scholarshipId])
+  @@index([userId, createdAt])
+}
+
+model SavedScheme {
+  id                 String          @id @default(cuid())
+  userId             String
+  governmentSchemeId String
+  createdAt          DateTime        @default(now())
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  governmentScheme  GovernmentScheme @relation(fields: [governmentSchemeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, governmentSchemeId])
+  @@index([userId, createdAt])
+}
+
+model EligibilityHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  input     Json
+  results   Json
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  entity    String
+  entityId  String
+  createdAt DateTime @default(now())
+  admin     User     @relation("AdminActions", fields: [adminId], references: [id])
+
+  @@index([adminId, createdAt])
+}
