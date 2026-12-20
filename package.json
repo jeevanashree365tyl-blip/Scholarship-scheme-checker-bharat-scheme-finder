@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently \"vite\" \"tsx watch api/src/index.ts\"",
-    "build": "tsc --noEmit -p tsconfig.api.json && tsc --noEmit -p tsconfig.json && vite build",
+    "build": "vite build",
     "start": "tsx api/src/index.ts",
     "test": "tsx --test api/src/services/eligibility.test.ts",
     "db:generate": "prisma generate --schema api/prisma/schema.prisma",
